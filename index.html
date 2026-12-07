@@ -498,10 +498,16 @@
         let ownerPersisted = false;
         let sharedRevision = '';
         let sharedReadNumber = 0;
+        let syncInFlight = false;
         let pendingBlessing;
         let pendingPhoto;
         let lightboxPhotoId = null;
         const deletingPhotos = new Set();
+
+        function newMemoryId() {
+            return typeof crypto.randomUUID === 'function' ? crypto.randomUUID()
+                : Array.from(crypto.getRandomValues(new Uint8Array(24)), byte => byte.toString(16).padStart(2, '0')).join('');
+        }
 
         function photoSource(value) {
             if (typeof value !== 'string') return '';
@@ -567,8 +573,13 @@
         function openFamilyAction(action) {
             if (!sharedReady) {
                 byId('family-access').scrollIntoView({ behavior: 'smooth', block: 'center' });
-                byId('family-invitation').focus({ preventScroll: true });
-                showToast('Ouvre d’abord le lien d’invitation reçu dans le groupe familial.');
+                if (tokenPattern.test(invitation)) {
+                    byId('family-retry').focus({ preventScroll: true });
+                    showToast('Le chargement de l’espace familial peut prendre un moment. Si nécessaire, appuie sur « Actualiser les souvenirs ».');
+                } else {
+                    byId('family-invitation').focus({ preventScroll: true });
+                    showToast('Ouvre d’abord le lien d’invitation reçu dans le groupe familial.');
+                }
                 return;
             }
             if (action === 'photo') togglePhotoModal(true);
@@ -621,19 +632,23 @@
         });
 
         async function familyRequest(operation, payload) {
-            const response = await fetch(familyApi, {
-                method: 'POST',
-                headers: { apikey: publicApiKey, 'Content-Type': 'application/json' },
-                body: JSON.stringify({ invite: invitation, owner_key: ownerKey, operation, payload }),
-                signal: AbortSignal.timeout(15000)
-            });
-            if (!response.ok) {
-                const error = new Error('La synchronisation a échoué.');
-                error.status = response.status;
-                try { error.code = (await response.json()).code; } catch {}
-                throw error;
-            }
-            return response.json();
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 60000);
+            try {
+                const response = await fetch(familyApi, {
+                    method: 'POST',
+                    headers: { apikey: publicApiKey, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ invite: invitation, owner_key: ownerKey, operation, payload }),
+                    signal: controller.signal
+                });
+                if (!response.ok) {
+                    const error = new Error('La synchronisation a échoué.');
+                    error.status = response.status;
+                    try { error.code = (await response.json()).code; } catch {}
+                    throw error;
+                }
+                return await response.json();
+            } finally { clearTimeout(timeout); }
         }
 
         function localItems() {
@@ -659,8 +674,9 @@
         }
 
         async function syncFamily(force = false) {
-            if (!tokenPattern.test(invitation)) return false;
+            if (!tokenPattern.test(invitation) || (syncInFlight && !force)) return false;
             const request = ++sharedReadNumber;
+            syncInFlight = true;
             try {
                 const state = await familyRequest('read', { revision: force ? '' : sharedRevision });
                 if (request !== sharedReadNumber) return false;
@@ -692,10 +708,15 @@
                     renderMemories();
                     byId('family-status').textContent = 'Ce lien d’invitation a expiré ou est invalide.';
                 } else {
-                    byId('family-status').textContent = 'Connexion à l’espace familial indisponible. Appuie sur « Actualiser les souvenirs » pour réessayer. Tes textes et ta photo restent dans le formulaire.';
+                    console.warn('Synchronisation familiale indisponible', error.name, error.status || '');
+                    byId('family-status').textContent = error.name === 'AbortError'
+                        ? 'Le chargement de l’album est trop lent. Vérifie ta connexion puis appuie sur « Actualiser les souvenirs ».'
+                        : 'Connexion à l’espace familial indisponible. Appuie sur « Actualiser les souvenirs » pour réessayer. Tes textes et ta photo restent dans le formulaire.';
                     updateFamilyControls();
                 }
                 return false;
+            } finally {
+                if (request === sharedReadNumber) syncInFlight = false;
             }
         }
 
@@ -978,7 +999,7 @@
                 showToast('Saisissez votre prénom et votre message.', true);
                 return;
             }
-            const id = pendingBlessing?.author === author && pendingBlessing.text === text && pendingBlessing.icon === icon ? pendingBlessing.id : crypto.randomUUID();
+            const id = pendingBlessing?.author === author && pendingBlessing.text === text && pendingBlessing.icon === icon ? pendingBlessing.id : newMemoryId();
             pendingBlessing = { id, author, text, icon };
             byId('blessing-published').hidden = true;
             button.disabled = true;
@@ -1113,7 +1134,7 @@
             const submit = byId('photo-submit-btn');
             const url = preparedPhoto;
             const caption = byId('photo-caption').value.trim();
-            const id = pendingPhoto?.url === url && pendingPhoto.caption === caption ? pendingPhoto.id : crypto.randomUUID();
+            const id = pendingPhoto?.url === url && pendingPhoto.caption === caption ? pendingPhoto.id : newMemoryId();
             pendingPhoto = { id, url, caption };
             photoSending = true;
             const locked = ['choose-photo', 'take-photo', 'photo-url-input', 'photo-caption', 'photo-cancel', 'photo-submit-btn'];
@@ -1195,7 +1216,7 @@
             if (event.key !== 'Tab') return;
             const controls = [...openDialog.querySelectorAll('button, input, textarea, select, summary, a[href]')].filter(element => !element.disabled && element.getClientRects().length);
             const first = controls[0];
-            const last = controls.at(-1);
+            const last = controls[controls.length - 1];
             if (event.shiftKey && document.activeElement === first) {
                 event.preventDefault();
                 last.focus();

@@ -9,7 +9,7 @@ const token = 'a'.repeat(48);
 const photoURL = 'https://example.com/photo.jpg';
 const tick = () => new Promise(resolve => setTimeout(resolve, 10));
 
-async function page(t, { invited = true, blockedStorage = false } = {}) {
+async function page(t, { invited = true, blockedStorage = false, localMemories } = {}) {
     const window = new Window({ url: `https://family.example/${invited ? `#invitation=${token}` : ''}`, settings: {
         // Evaluate only the repository script; never load external page scripts in tests.
         disableJavaScriptFileLoading: true, disableCSSFileLoading: true, enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true,
@@ -17,6 +17,7 @@ async function page(t, { invited = true, blockedStorage = false } = {}) {
     t.after(() => window.happyDOM.abort());
     const server = { blessings: [], photos: [], failRead: false, failWrite: false, calls: [] };
     const originalStorage = window.localStorage;
+    if (localMemories) originalStorage.setItem('nakache_hanukkah_memories_v2', JSON.stringify(localMemories));
     if (blockedStorage) Object.defineProperty(window, 'localStorage', { get() { throw new Error('Storage blocked'); } });
     window.fetch = async (_url, options) => {
         const body = JSON.parse(options.body);
@@ -165,4 +166,60 @@ test('help, mobile menu and Escape close correctly', async t => {
     run('toggleHelpModal(true)'); assert.equal(id('help-modal').classList.contains('hidden'), false);
     window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
     assert.equal(id('help-modal').classList.contains('hidden'), true);
+});
+
+
+test('old local additions can be shared without duplicating existing items', async t => {
+    const { id, server } = await page(t, { localMemories: {
+        blessings: [{ id: 'old-blessing', author: 'Test', text: 'Local draft', icon: '❤️' }],
+        photos: [{ id: 'old-photo', url: photoURL, caption: 'Local photo' }],
+    } });
+    assert.equal(id('share-local').hidden, false);
+    id('share-local').click(); await tick();
+    assert.equal(server.blessings.length, 1); assert.equal(server.photos.length, 1);
+    assert.equal(id('share-local').hidden, true);
+});
+
+test('photo links reject unsafe URLs and preview a valid image', async t => {
+    const { window, id } = await page(t);
+    window.Image = class { set src(value) { queueMicrotask(() => this.onload()); } };
+    id('home-add-photo').click();
+    id('photo-url-input').value = 'javascript:alert(1)';
+    id('photo-url-input').dispatchEvent(new window.Event('input')); await tick();
+    assert.equal(id('photo-submit-btn').hidden, true);
+    id('photo-url-input').value = photoURL;
+    id('photo-url-input').dispatchEvent(new window.Event('input')); await tick();
+    assert.equal(id('photo-submit-btn').hidden, false);
+    assert.equal(id('photo-preview-img').src, photoURL);
+});
+
+test('automatic refresh does not supersede a slow read already in progress', async t => {
+    const { window, run } = await page(t);
+    const originalFetch = window.fetch;
+    let resolveRead;
+    let reads = 0;
+    const gate = new Promise(resolve => { resolveRead = resolve; });
+    window.fetch = async (...args) => {
+        reads++;
+        await gate;
+        return originalFetch(...args);
+    };
+    const pending = run('syncFamily(true)');
+    await tick();
+    assert.equal(await run('syncFamily()'), false);
+    assert.equal(reads, 1);
+    resolveRead();
+    assert.equal(await pending, true);
+});
+
+test('older browsers can publish without AbortSignal.timeout or crypto.randomUUID', async t => {
+    const { window, run, id, server } = await page(t);
+    const timeout = window.AbortSignal.timeout;
+    Object.defineProperty(window.AbortSignal, 'timeout', { value: undefined, configurable: true });
+    t.after(() => Object.defineProperty(window.AbortSignal, 'timeout', { value: timeout, configurable: true }));
+    Object.defineProperty(window.crypto, 'randomUUID', { value: undefined });
+    assert.match(run('newMemoryId()'), /^[a-f0-9]{48}$/);
+    id('author-name').value = 'Test'; id('blessing-text').value = 'Compatibility';
+    id('blessing-form').dispatchEvent(new window.Event('submit', { cancelable: true })); await tick();
+    assert.equal(server.blessings.length, 1);
 });
