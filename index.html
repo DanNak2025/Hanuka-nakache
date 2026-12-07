@@ -385,7 +385,7 @@
 
             <p id="photo-published" role="status" tabindex="-1" hidden class="mb-6 rounded-xl border border-emerald-400/60 bg-emerald-950 px-4 py-3 text-lg font-semibold text-emerald-100"></p>
 
-            <p class="mb-6 text-base leading-relaxed text-cream/85">Tu peux supprimer les photos que tu as ajoutées avec « Supprimer ma photo ». Utilise le même navigateur que lors de l’envoi : sans compte personnel, c’est lui qui permet de reconnaître tes photos.</p>
+            <p class="mb-6 text-base leading-relaxed text-cream/85">Tous les proches invités peuvent retirer une photo de l’album, même depuis un autre téléphone. Appuie sur « Supprimer cette photo », puis confirme. La suppression la retire pour toute la famille.</p>
 
             <!-- Grille de photos -->
             <div id="photo-gallery" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -451,7 +451,7 @@
             <div class="mt-4 text-center max-w-2xl">
                 <p id="lightbox-caption" class="text-cream font-medium text-base sm:text-lg"></p>
                 <p id="lightbox-meta" class="text-goldLight/80 text-xs sm:text-sm mt-1"></p>
-                <button type="button" id="lightbox-delete" hidden class="photo-delete mt-4">Supprimer ma photo</button>
+                <button type="button" id="lightbox-delete" hidden class="photo-delete mt-4">Supprimer cette photo</button>
             </div>
         </div>
     </div>
@@ -463,7 +463,7 @@
             
             <h3 class="font-serif text-xl text-goldLight font-bold mb-4">Partager les souvenirs</h3>
             <p class="text-sm text-cream/85 leading-relaxed">
-                Ouvrez le même lien d’invitation sur chaque appareil. Toute la famille y retrouve le livre d’or et l’album. Pour transmettre le site à un proche, utilise « Copier le lien familial » dans le livre d’or. Chacun peut supprimer ses propres photos depuis le navigateur qui les a envoyées. Pour récupérer d’anciens ajouts, ouvrez ce lien sur l’appareil où ils ont été enregistrés et choisissez « Partager mes anciens ajouts » dans le livre d’or.
+                Ouvrez le même lien d’invitation sur chaque appareil. Toute la famille y retrouve le livre d’or et l’album. Pour transmettre le site à un proche, utilise « Copier le lien familial » dans le livre d’or. Tous les proches invités peuvent supprimer une photo de l’album, même depuis un autre navigateur. Pour récupérer d’anciens ajouts, ouvrez ce lien sur l’appareil où ils ont été enregistrés et choisissez « Partager mes anciens ajouts » dans le livre d’or.
             </p>
 
             <div class="mt-6 text-right">
@@ -693,8 +693,8 @@
                 sharedReady = true;
                 try { localStorage.setItem(invitationStorage, invitation); } catch {}
                 byId('family-status').textContent = ownerPersisted
-                    ? 'Espace familial ouvert. Les messages et les photos sont partagés. Tu peux supprimer tes propres ajouts depuis ce navigateur.'
-                    : 'Espace familial ouvert. Attention : ce navigateur ne conserve pas ton identité. Autorise son stockage pour retrouver le bouton de suppression après fermeture.';
+                    ? 'Espace familial ouvert. Les messages et les photos sont partagés. Tous les proches invités peuvent supprimer une photo de l’album.'
+                    : 'Espace familial ouvert. Attention : ce navigateur ne conserve pas ton identité. Autorise son stockage pour pouvoir supprimer tes propres messages après fermeture. Les photos peuvent être supprimées par tous les proches invités.';
                 updateFamilyControls();
                 if (!wasReady || Array.isArray(state.blessings)) renderMemories();
                 return true;
@@ -737,7 +737,7 @@
                 await syncFamily(true);
                 return true;
             } catch (error) {
-                const message = operation === 'remove' && [403, 404].includes(error.status)
+                const message = operation === 'remove' && collection === 'blessings' && [403, 404].includes(error.status)
                     ? 'Cette photo ou ce message ne peut être supprimé que depuis le navigateur qui l’a ajouté, ou a déjà été retiré.'
                     : 'Impossible de terminer cette action. Vérifie ta connexion et réessaie : ton texte et ta photo sont conservés.';
                 showToast(message, true);
@@ -942,14 +942,14 @@
                 enlarge.onclick = () => openLightbox(photo);
                 const captionBox = card.querySelector('figcaption');
                 captionBox.firstElementChild.textContent = caption;
-                if (sharedReady && photo.owned === true && photo.id !== featuredPhoto.id) {
+                if (sharedReady && photo.id !== featuredPhoto.id) {
                     const remove = document.createElement('button');
                     remove.type = 'button';
-                    remove.className = 'photo-delete shrink-0';
+                    remove.className = 'photo-delete w-full';
                     remove.dataset.photoId = photo.id;
                     remove.disabled = deletingPhotos.has(photo.id);
-                    remove.textContent = remove.disabled ? 'Suppression…' : 'Supprimer ma photo';
-                    remove.setAttribute('aria-label', `Supprimer ma photo — ${caption}`);
+                    remove.textContent = remove.disabled ? 'Suppression…' : 'Supprimer cette photo';
+                    remove.setAttribute('aria-label', `Supprimer cette photo — ${caption}`);
                     remove.onclick = () => removeMemory('photos', photo.id);
                     captionBox.append(remove);
                 }
@@ -959,14 +959,14 @@
 
         async function removeMemory(collection, id) {
             const item = memories[collection]?.find(memory => memory.id === id);
-            if (!sharedReady || item?.owned !== true) return;
+            if (!sharedReady || !item || (collection !== 'photos' && item.owned !== true)) return;
             if (collection !== 'photos') {
                 if (!confirm('Retirer ce souvenir de l’espace familial ?')) return;
                 if (await mutateFamily('remove', collection, { id })) showToast('Souvenir supprimé.');
                 return;
             }
             if (deletingPhotos.has(id)) return;
-            if (!confirm('Supprimer ta photo de l’album familial ? Elle ne sera plus visible par la famille. Cette action est définitive.')) return;
+            if (!confirm('Supprimer cette photo pour toute la famille ? Même si quelqu’un d’autre l’a ajoutée, elle sera retirée de l’album. Cette action est définitive.')) return;
             deletingPhotos.add(id);
             renderPhotos();
             updateLightboxDelete();
@@ -1163,9 +1163,9 @@
         function updateLightboxDelete() {
             const photo = memories.photos.find(item => item.id === lightboxPhotoId);
             const button = byId('lightbox-delete');
-            button.hidden = !sharedReady || photo?.owned !== true;
+            button.hidden = !sharedReady || !photo;
             button.disabled = deletingPhotos.has(lightboxPhotoId);
-            button.textContent = button.disabled ? 'Suppression…' : 'Supprimer ma photo';
+            button.textContent = button.disabled ? 'Suppression…' : 'Supprimer cette photo';
         }
 
         byId('lightbox-delete').addEventListener('click', () => removeMemory('photos', lightboxPhotoId));
