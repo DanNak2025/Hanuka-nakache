@@ -207,9 +207,9 @@
         <div class="max-w-5xl mx-auto text-center">
             <h1 class="font-serif text-3xl sm:text-6xl font-bold text-goldLight gold-glow mb-2">Joyeux Hanoucca</h1>
             <p class="font-serif text-lg sm:text-xl text-goldLight mb-4" lang="he" dir="rtl">חג חנוכה שמח</p>
-            <div id="home-family-actions" hidden class="mx-auto mb-6 grid max-w-lg gap-3 sm:grid-cols-2">
-                <a href="#blessing-form" class="main-action">Écrire à Papi et Mamie</a>
-                <button type="button" id="home-add-photo" class="main-action" onclick="togglePhotoModal(true)">Ajouter une photo</button>
+            <div id="home-family-actions" class="mx-auto mb-6 grid max-w-lg gap-3 sm:grid-cols-2">
+                <button type="button" class="main-action" onclick="openFamilyAction('blessing')">Écrire à Papi et Mamie</button>
+                <button type="button" id="home-add-photo" class="main-action" onclick="openFamilyAction('photo')">Ajouter une photo</button>
             </div>
             <p class="max-w-2xl mx-auto text-cream text-base sm:text-lg leading-relaxed mb-6">
                 Que la lumière des bougies de Hanoucca illumine notre foyer, réchauffe les cœurs de nos chers grands-parents et unisse toute la famille Nakache dans la joie, la santé et la paix.
@@ -335,6 +335,16 @@
                     </form>
 
                     <p id="family-status" role="status" class="mt-5 text-base leading-relaxed text-cream">Ouvrez le lien d’invitation familial pour voir ou ajouter des souvenirs.</p>
+                    <form id="family-access" class="mt-4 space-y-3">
+                        <label for="family-invitation" class="block text-base font-semibold text-goldLight">Ouvrir l’espace familial</label>
+                        <p class="text-sm leading-relaxed text-cream/85">Colle le lien complet reçu dans le groupe familial, puis appuie sur « Ouvrir ». Tu peux aussi rouvrir directement le lien depuis WhatsApp.</p>
+                        <input id="family-invitation" type="text" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Colle ici le lien d’invitation familial" class="w-full min-h-[52px] rounded-xl bg-midnight border border-gold/50 px-3 py-2 text-base text-cream">
+                        <button id="family-open" type="submit" class="main-action w-full">Ouvrir</button>
+                    </form>
+                    <div class="mt-3 flex flex-wrap gap-3">
+                        <button type="button" id="family-retry" hidden class="min-h-[48px] rounded-xl border border-gold/50 px-4 py-2 text-base text-goldLight">Actualiser les souvenirs</button>
+                        <button type="button" id="family-share" hidden class="min-h-[48px] rounded-xl border border-gold/50 px-4 py-2 text-base text-goldLight">Copier le lien familial</button>
+                    </div>
                     <button type="button" id="share-local" hidden class="mt-3 px-3 py-2 rounded-lg bg-gold text-midnight font-semibold text-xs">Partager mes anciens ajouts</button>
                 </div>
 
@@ -367,7 +377,7 @@
                     </p>
                 </div>
 
-                <button type="button" id="add-family-photo" hidden onclick="togglePhotoModal(true)" class="main-action self-start md:self-auto gap-2">
+                <button type="button" id="add-family-photo" onclick="openFamilyAction('photo')" class="main-action self-start md:self-auto gap-2">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                     <span>Ajouter une photo</span>
                 </button>
@@ -375,7 +385,7 @@
 
             <p id="photo-published" role="status" tabindex="-1" hidden class="mb-6 rounded-xl border border-emerald-400/60 bg-emerald-950 px-4 py-3 text-lg font-semibold text-emerald-100"></p>
 
-            <p class="mb-6 text-base leading-relaxed text-cream/85">Chaque personne ayant accès à l’espace familial peut demander la suppression d’une photo de l’album. Appuie sur « Supprimer cette photo », puis confirme ton choix.</p>
+            <p class="mb-6 text-base leading-relaxed text-cream/85">Tu peux supprimer les photos que tu as ajoutées avec « Supprimer ma photo ». Utilise le même navigateur que lors de l’envoi : sans compte personnel, c’est lui qui permet de reconnaître tes photos.</p>
 
             <!-- Grille de photos -->
             <div id="photo-gallery" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -433,15 +443,15 @@
 
     <!-- MODALE : Lightbox (Vue agrandie des photos) -->
     <div id="lightbox-modal" role="dialog" aria-modal="true" aria-label="Photo agrandie" class="fixed inset-0 z-50 hidden bg-black/90 backdrop-blur-md flex items-center justify-center p-4" onclick="closeLightbox(event)">
-        <div class="max-w-4xl w-full flex flex-col items-center relative" onclick="event.stopPropagation()">
+        <div class="max-w-4xl w-full max-h-[95dvh] overflow-y-auto flex flex-col items-center relative" onclick="event.stopPropagation()">
             <button onclick="toggleLightbox(false)" class="self-end mb-3 px-3 py-1 rounded-full bg-royal/80 text-goldLight hover:bg-gold hover:text-midnight text-sm font-medium transition-colors">
                 Fermer ✕
             </button>
-            <img id="lightbox-img" referrerpolicy="no-referrer" alt="Photo agrandie" class="max-h-[75vh] w-auto rounded-2xl border border-gold/40 shadow-2xl object-contain">
+            <img id="lightbox-img" referrerpolicy="no-referrer" alt="Photo agrandie" class="max-h-[60dvh] w-auto rounded-2xl border border-gold/40 shadow-2xl object-contain">
             <div class="mt-4 text-center max-w-2xl">
                 <p id="lightbox-caption" class="text-cream font-medium text-base sm:text-lg"></p>
                 <p id="lightbox-meta" class="text-goldLight/80 text-xs sm:text-sm mt-1"></p>
-                <button type="button" id="lightbox-delete" hidden class="photo-delete mt-4">Supprimer cette photo</button>
+                <button type="button" id="lightbox-delete" hidden class="photo-delete mt-4">Supprimer ma photo</button>
             </div>
         </div>
     </div>
@@ -453,7 +463,7 @@
             
             <h3 class="font-serif text-xl text-goldLight font-bold mb-4">Partager les souvenirs</h3>
             <p class="text-sm text-cream/85 leading-relaxed">
-                Ouvrez le même lien d’invitation sur chaque appareil. Toute la famille y retrouve le livre d’or et l’album. Pour récupérer d’anciens ajouts, ouvrez ce lien sur l’appareil où ils ont été enregistrés et choisissez « Partager mes anciens ajouts » dans le livre d’or.
+                Ouvrez le même lien d’invitation sur chaque appareil. Toute la famille y retrouve le livre d’or et l’album. Pour transmettre le site à un proche, utilise « Copier le lien familial » dans le livre d’or. Chacun peut supprimer ses propres photos depuis le navigateur qui les a envoyées. Pour récupérer d’anciens ajouts, ouvrez ce lien sur l’appareil où ils ont été enregistrés et choisissez « Partager mes anciens ajouts » dans le livre d’or.
             </p>
 
             <div class="mt-6 text-right">
@@ -485,6 +495,7 @@
         let invitation = '';
         let ownerKey = '';
         let sharedReady = false;
+        let ownerPersisted = false;
         let sharedRevision = '';
         let sharedReadNumber = 0;
         let pendingBlessing;
@@ -528,21 +539,86 @@
             });
         }
 
-        function loadInvitation() {
-            const incoming = new URLSearchParams(location.hash.slice(1)).get('invitation');
+        function invitationToken(value) {
+            if (tokenPattern.test(value || '')) return value;
             try {
-                invitation = tokenPattern.test(incoming || '') ? incoming : localStorage.getItem(invitationStorage) || '';
-                ownerKey = localStorage.getItem(ownerStorage) || '';
-                if (!tokenPattern.test(ownerKey)) {
-                    ownerKey = Array.from(crypto.getRandomValues(new Uint8Array(24)), byte => byte.toString(16).padStart(2, '0')).join('');
-                    localStorage.setItem(ownerStorage, ownerKey);
-                }
-            } catch {
-                byId('family-status').textContent = 'Autorisez le stockage dans ce navigateur pour ouvrir l’espace familial.';
-                invitation = '';
-            }
-            if (incoming) history.replaceState(null, '', location.pathname + location.search);
+                const url = new URL(value, location.href);
+                const token = new URLSearchParams(url.hash.slice(1)).get('invitation') || url.searchParams.get('invitation');
+                return tokenPattern.test(token || '') ? token : '';
+            } catch { return ''; }
         }
+
+        function loadInvitation() {
+            invitation = invitationToken(location.href);
+            try {
+                if (!invitation) invitation = invitationToken(localStorage.getItem(invitationStorage));
+                ownerKey = localStorage.getItem(ownerStorage) || '';
+            } catch {}
+            if (!tokenPattern.test(ownerKey)) {
+                ownerKey = Array.from(crypto.getRandomValues(new Uint8Array(24)), byte => byte.toString(16).padStart(2, '0')).join('');
+            }
+            try {
+                localStorage.setItem(ownerStorage, ownerKey);
+                ownerPersisted = localStorage.getItem(ownerStorage) === ownerKey;
+            } catch {}
+            if (invitation) byId('family-status').textContent = 'Ouverture de l’espace familial…';
+        }
+
+        function openFamilyAction(action) {
+            if (!sharedReady) {
+                byId('family-access').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                byId('family-invitation').focus({ preventScroll: true });
+                showToast('Ouvre d’abord le lien d’invitation reçu dans le groupe familial.');
+                return;
+            }
+            if (action === 'photo') togglePhotoModal(true);
+            else {
+                byId('blessing-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                byId('author-name').focus({ preventScroll: true });
+            }
+        }
+
+        byId('family-access').addEventListener('submit', async event => {
+            event.preventDefault();
+            const token = invitationToken(byId('family-invitation').value.trim());
+            if (!token) {
+                showToast('Ce lien ne contient pas d’invitation valide. Colle le lien complet reçu dans le groupe familial.', true);
+                return;
+            }
+            invitation = token;
+            sharedReady = false;
+            sharedRevision = '';
+            memories = { blessings: [], photos: [] };
+            updateFamilyControls();
+            renderMemories();
+            byId('family-open').disabled = true;
+            try {
+                if (await syncFamily(true)) byId('author-name').focus({ preventScroll: true });
+            } finally { byId('family-open').disabled = false; }
+        });
+
+        byId('family-retry').addEventListener('click', async event => {
+            const button = event.currentTarget;
+            button.disabled = true;
+            try { await syncFamily(true); } finally { button.disabled = false; }
+        });
+
+        byId('family-share').addEventListener('click', async () => {
+            if (!sharedReady) return;
+            const url = new URL(location.pathname, location.origin);
+            url.searchParams.set('famille', '1');
+            url.hash = new URLSearchParams({ invitation }).toString();
+            try {
+                await navigator.clipboard.writeText(url.href);
+                showToast('Lien familial copié. Tu peux le coller dans WhatsApp.');
+            } catch {
+                byId('family-invitation').value = url.href;
+                byId('family-access').hidden = false;
+                byId('family-invitation').focus();
+                byId('family-invitation').select();
+                showToast('Copie le lien sélectionné pour le transmettre à la famille.');
+            }
+        });
 
         async function familyRequest(operation, payload) {
             const response = await fetch(familyApi, {
@@ -554,6 +630,7 @@
             if (!response.ok) {
                 const error = new Error('La synchronisation a échoué.');
                 error.status = response.status;
+                try { error.code = (await response.json()).code; } catch {}
                 throw error;
             }
             return response.json();
@@ -573,19 +650,20 @@
 
         function updateFamilyControls() {
             byId('blessing-form').hidden = !sharedReady;
-            byId('add-family-photo').hidden = !sharedReady;
-            byId('home-family-actions').hidden = !sharedReady;
+            byId('family-access').hidden = sharedReady;
+            byId('family-retry').hidden = !tokenPattern.test(invitation);
+            byId('family-share').hidden = !sharedReady;
             const local = localItems();
             const sharedIds = new Set([...memories.blessings, ...memories.photos].map(item => item.id));
             byId('share-local').hidden = !sharedReady || ![...local.blessings, ...local.photos].some(item => !sharedIds.has(item.id));
         }
 
         async function syncFamily(force = false) {
-            if (!tokenPattern.test(invitation)) return;
+            if (!tokenPattern.test(invitation)) return false;
             const request = ++sharedReadNumber;
             try {
                 const state = await familyRequest('read', { revision: force ? '' : sharedRevision });
-                if (request !== sharedReadNumber) return;
+                if (request !== sharedReadNumber) return false;
                 if (Array.isArray(state.blessings) && Array.isArray(state.photos)) {
                     const displayDate = item => item.created ? dateFormat.format(new Date(item.created)) : '';
                     memories = {
@@ -594,37 +672,54 @@
                     };
                     sharedRevision = state.revision;
                 }
+                if (!Array.isArray(state.blessings) && !(sharedReady && state.revision === sharedRevision)) throw new Error('Réponse de synchronisation invalide');
                 const wasReady = sharedReady;
                 sharedReady = true;
                 try { localStorage.setItem(invitationStorage, invitation); } catch {}
-                byId('family-status').textContent = 'Espace familial ouvert. Les nouveaux messages et les nouvelles photos sont partagés.';
+                byId('family-status').textContent = ownerPersisted
+                    ? 'Espace familial ouvert. Les messages et les photos sont partagés. Tu peux supprimer tes propres ajouts depuis ce navigateur.'
+                    : 'Espace familial ouvert. Attention : ce navigateur ne conserve pas ton identité. Autorise son stockage pour retrouver le bouton de suppression après fermeture.';
                 updateFamilyControls();
                 if (!wasReady || Array.isArray(state.blessings)) renderMemories();
+                return true;
             } catch (error) {
-                if (request !== sharedReadNumber) return;
-                if (error.status === 403) {
-                    invitation = '';
+                if (request !== sharedReadNumber) return false;
+                if (error.status === 403 && error.code === 'PT403') {
                     sharedReady = false;
                     memories = { blessings: [], photos: [] };
                     sharedRevision = '';
-                    try { localStorage.removeItem(invitationStorage); } catch {}
                     updateFamilyControls();
                     renderMemories();
                     byId('family-status').textContent = 'Ce lien d’invitation a expiré ou est invalide.';
                 } else {
-                    byId('family-status').textContent = 'Connexion à l’espace familial indisponible. Le site réessaiera automatiquement.';
+                    byId('family-status').textContent = 'Connexion à l’espace familial indisponible. Appuie sur « Actualiser les souvenirs » pour réessayer. Tes textes et ta photo restent dans le formulaire.';
+                    updateFamilyControls();
                 }
+                return false;
             }
         }
 
         async function mutateFamily(operation, collection, item) {
             if (!sharedReady) return false;
             try {
-                await familyRequest(operation, { ...item, collection });
+                const result = await familyRequest(operation, { ...item, collection });
+                if (result?.saved !== true) throw new Error('Enregistrement non confirmé');
+                // A confirmed write must stay visible even if the following read is offline.
+                sharedReadNumber += 1;
+                sharedRevision = '';
+                if (operation === 'remove') memories[collection] = memories[collection].filter(memory => memory.id !== item.id);
+                else if (!memories[collection].some(memory => memory.id === item.id)) {
+                    memories[collection].unshift({ ...item, owned: true, date: dateFormat.format(new Date()) });
+                }
+                updateFamilyControls();
+                renderMemories();
                 await syncFamily(true);
                 return true;
-            } catch {
-                showToast('Impossible de terminer cette action. Vérifiez votre connexion et réessayez.', true);
+            } catch (error) {
+                const message = operation === 'remove' && [403, 404].includes(error.status)
+                    ? 'Cette photo ou ce message ne peut être supprimé que depuis le navigateur qui l’a ajouté, ou a déjà été retiré.'
+                    : 'Impossible de terminer cette action. Vérifie ta connexion et réessaie : ton texte et ta photo sont conservés.';
+                showToast(message, true);
                 return false;
             }
         }
@@ -826,14 +921,14 @@
                 enlarge.onclick = () => openLightbox(photo);
                 const captionBox = card.querySelector('figcaption');
                 captionBox.firstElementChild.textContent = caption;
-                if (sharedReady && photo.id !== featuredPhoto.id) {
+                if (sharedReady && photo.owned === true && photo.id !== featuredPhoto.id) {
                     const remove = document.createElement('button');
                     remove.type = 'button';
                     remove.className = 'photo-delete shrink-0';
                     remove.dataset.photoId = photo.id;
                     remove.disabled = deletingPhotos.has(photo.id);
-                    remove.textContent = remove.disabled ? 'Suppression…' : 'Supprimer cette photo';
-                    remove.setAttribute('aria-label', `Supprimer cette photo — ${caption}`);
+                    remove.textContent = remove.disabled ? 'Suppression…' : 'Supprimer ma photo';
+                    remove.setAttribute('aria-label', `Supprimer ma photo — ${caption}`);
                     remove.onclick = () => removeMemory('photos', photo.id);
                     captionBox.append(remove);
                 }
@@ -843,21 +938,21 @@
 
         async function removeMemory(collection, id) {
             const item = memories[collection]?.find(memory => memory.id === id);
-            if (!sharedReady || !item || (collection !== 'photos' && item.owned !== true)) return;
+            if (!sharedReady || item?.owned !== true) return;
             if (collection !== 'photos') {
                 if (!confirm('Retirer ce souvenir de l’espace familial ?')) return;
                 if (await mutateFamily('remove', collection, { id })) showToast('Souvenir supprimé.');
                 return;
             }
             if (deletingPhotos.has(id)) return;
-            if (!confirm('Supprimer cette photo de l’album familial, même si une autre personne l’a partagée ? Elle ne sera plus visible par la famille. Cette action est définitive.')) return;
+            if (!confirm('Supprimer ta photo de l’album familial ? Elle ne sera plus visible par la famille. Cette action est définitive.')) return;
             deletingPhotos.add(id);
             renderPhotos();
             updateLightboxDelete();
             try {
                 if (await mutateFamily('remove', 'photos', { id })) {
                     if (memories.photos.some(photo => photo.id === id)) {
-                        showToast('La suppression n’a pas pu être confirmée. Le serveur peut encore la réserver à la personne ayant envoyé la photo.', true);
+                        showToast('La suppression n’a pas pu être confirmée. Actualise les souvenirs puis réessaie.', true);
                         return;
                     }
                     if (lightboxPhotoId === id && openDialog === byId('lightbox-modal')) toggleLightbox(false);
@@ -1047,9 +1142,9 @@
         function updateLightboxDelete() {
             const photo = memories.photos.find(item => item.id === lightboxPhotoId);
             const button = byId('lightbox-delete');
-            button.hidden = !sharedReady || !photo;
+            button.hidden = !sharedReady || photo?.owned !== true;
             button.disabled = deletingPhotos.has(lightboxPhotoId);
-            button.textContent = button.disabled ? 'Suppression…' : 'Supprimer cette photo';
+            button.textContent = button.disabled ? 'Suppression…' : 'Supprimer ma photo';
         }
 
         byId('lightbox-delete').addEventListener('click', () => removeMemory('photos', lightboxPhotoId));
@@ -1098,7 +1193,7 @@
                 return;
             }
             if (event.key !== 'Tab') return;
-            const controls = [...openDialog.querySelectorAll('button, input, summary')].filter(element => !element.disabled && element.getClientRects().length);
+            const controls = [...openDialog.querySelectorAll('button, input, textarea, select, summary, a[href]')].filter(element => !element.disabled && element.getClientRects().length);
             const first = controls[0];
             const last = controls.at(-1);
             if (event.shiftKey && document.activeElement === first) {
