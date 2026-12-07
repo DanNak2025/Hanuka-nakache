@@ -33,7 +33,7 @@ async function page(t, { invited = true, blockedStorage = false, localMemories }
         const rows = server[payload.collection];
         if (operation === 'add' && !rows.some(item => item.id === payload.id)) rows.unshift({ ...payload, owner: owner_key, created: new Date().toISOString() });
         if (operation === 'remove') {
-            const index = rows.findIndex(item => item.id === payload.id && item.owner === owner_key);
+            const index = rows.findIndex(item => item.id === payload.id && (payload.collection === 'photos' || item.owner === owner_key));
             if (index < 0) return { ok: false, status: 404, json: async () => ({ code: 'PT404' }) };
             rows.splice(index, 1);
         }
@@ -113,7 +113,7 @@ test('write errors retain a blessing draft and a successful write survives a fai
     assert.equal(id('blessing-published').hidden, false);
 });
 
-test('photos publish, only owned photos show delete, and confirmation can be cancelled', async t => {
+test('photos publish, all uploaded photos show delete, and confirmation can be cancelled', async t => {
     const { window, server, id, run, storage } = await page(t);
     server.photos.push({ id: 'other', url: photoURL, caption: 'Someone else', owner: 'b'.repeat(48) });
     await run('syncFamily(true)');
@@ -123,21 +123,23 @@ test('photos publish, only owned photos show delete, and confirmation can be can
     assert.equal(server.photos.length, 2); assert.equal(id('photo-submit-btn').disabled, false);
     assert.equal(server.photos[0].owner, storage.getItem('nakache_family_device_v1'));
     const buttons = id('photo-gallery').querySelectorAll('.photo-delete');
-    assert.equal(buttons.length, 1);
+    assert.equal(buttons.length, 2);
     window.confirm = () => false; buttons[0].click(); await tick(); assert.equal(server.photos.length, 2);
     window.confirm = () => true; buttons[0].click(); await tick();
     assert.equal(server.photos.length, 1); assert.equal(server.photos[0].id, 'other');
 });
 
-test('the lightbox protects other photos and exposes deletion for owned photos', async t => {
+test('the lightbox lets invited members remove a photo from another browser', async t => {
     const { run, server, storage, id } = await page(t);
     server.photos.push({ id: 'own', url: photoURL, owner: storage.getItem('nakache_family_device_v1') }, { id: 'other', url: photoURL, owner: 'b'.repeat(48) });
     await run('syncFamily(true)');
-    id('photo-gallery').children[2].querySelector('button').click(); assert.equal(id('lightbox-delete').hidden, true);
-    run('toggleLightbox(false)'); id('photo-gallery').children[1].querySelector('button').click(); assert.equal(id('lightbox-delete').hidden, false);
+    id('photo-gallery').children[2].querySelector('button').click(); assert.equal(id('lightbox-delete').hidden, false);
     id('lightbox-delete').click(); await tick();
     assert.equal(id('lightbox-modal').classList.contains('hidden'), true);
     assert.equal(server.photos.length, 1);
+    assert.equal(server.photos[0].id, 'own');
+    id('photo-gallery').children[0].querySelector('button').click();
+    assert.equal(id('lightbox-delete').hidden, true);
 });
 
 test('failed photo upload preserves the chosen image and unlocks retry and cancellation', async t => {
@@ -221,5 +223,19 @@ test('older browsers can publish without AbortSignal.timeout or crypto.randomUUI
     assert.match(run('newMemoryId()'), /^[a-f0-9]{48}$/);
     id('author-name').value = 'Test'; id('blessing-text').value = 'Compatibility';
     id('blessing-form').dispatchEvent(new window.Event('submit', { cancelable: true })); await tick();
+    assert.equal(server.blessings.length, 1);
+});
+
+
+test('family members can remove a legacy photo but cannot remove another author’s blessing', async t => {
+    const { server, run, id } = await page(t);
+    server.photos.push({ id: 'legacy-p-123', url: photoURL });
+    server.blessings.push({ id: 'foreign-blessing', author: 'Other', text: 'Hello', icon: '❤️', owner: 'b'.repeat(48) });
+    await run('syncFamily(true)');
+    const removesBefore = server.calls.filter(call => call.operation === 'remove').length;
+    await run("removeMemory('blessings', 'foreign-blessing')");
+    assert.equal(server.calls.filter(call => call.operation === 'remove').length, removesBefore);
+    id('photo-gallery').querySelector('.photo-delete').click(); await tick();
+    assert.equal(server.photos.length, 0);
     assert.equal(server.blessings.length, 1);
 });

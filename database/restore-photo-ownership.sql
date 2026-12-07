@@ -1,4 +1,5 @@
--- Apply in the SQL editor of project qcpmysfjpmjucswxbppy.
+-- Historical owner-only policy. Superseded by allow-family-photo-removal.sql.
+-- Apply only to intentionally restore owner-only deletion.
 -- Restores deletion by the uploading browser only. No family rows are changed.
 begin;
 do $patch$
